@@ -76,3 +76,9 @@ python -m pytest -v
 ## Status codes
 
 `200` OK · `201` Created · `400` Bad input · `401` Not logged in · `403` Not allowed · `404` Not found · `409` Conflict
+
+## Database Design (ER Diagram)
+
+The Entity-Relationship (ER) diagram below illustrates the database structure, tables, and relationships used in the **Ataa Backend** project:
+
+![ER Diagram](docs/er.png)
