@@ -82,5 +82,5 @@ python -m pytest -v
 The Entity-Relationship (ER) diagram below illustrates the database structure, tables, and relationships used in the **Ataa Backend** project:
 
 <p align="center">
-  <img src="docs/er.png" alt="ER Diagram" width="600" />
+  <img src="docs/er.png" alt="ER Diagram" width="400" />
 </p>
