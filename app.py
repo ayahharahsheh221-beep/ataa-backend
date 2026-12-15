@@ -5,7 +5,7 @@ Run:  python app.py   then open http://127.0.0.1:5000
 """
 import os
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from werkzeug.security import generate_password_hash
@@ -39,6 +39,12 @@ def create_app(test_config=None):
     @app.route("/")
     def home():
         return jsonify({"message": "Ataa backend is running"})
+
+    # Tier 1: serve the frontend from the same server (no CORS, session cookie works)
+    @app.route("/ui")
+    @app.route("/ui/<path:filename>")
+    def serve_frontend(filename="index.html"):
+        return send_from_directory("frontend", filename)
 
     with app.app_context():
         db.create_all()
