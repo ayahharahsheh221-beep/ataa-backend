@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>عطاء | تبرعاتي</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <strong>منصة عطاء | سجل تبرعاتي</strong>
+    <div class="flex">
+      <a href="campaigns.html">تصفح الحملات</a>
+      <a href="my-donations.html">تبرعاتي</a>
+      <button onclick="logout()">تسجيل الخروج</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="card">
+      <h3 style="margin-top:0;">متابعة وإدارة تبرعاتي</h3>
+      <div id="myAlert" class="alert"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>الحملة</th>
+            <th>المبلغ</th>
+            <th>التاريخ</th>
+            <th>الحالة</th>
+            <th>الإجراءات (لـ PENDING فقط)</th>
+          </tr>
+        </thead>
+        <tbody id="donationsTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    async function loadMyDonations() {
+      try {
+        const data = await apiRequest("/donations/mine");
+        const list = Array.isArray(data) ? data : (data.donations || []);
+        document.getElementById("donationsTable").innerHTML = list.map(d => {
+          const id = d.donation_id || d.id;
+          const isPending = d.status === "PENDING";
+          return `
+            <tr>
+              <td>#${id}</td>
+              <td>${d.campaign_title || ("حملة #" + d.campaign_id)}</td>
+              <td>${d.amount} د.أ</td>
+              <td>${(d.created_at || "").slice(0, 10)}</td>
+              <td><span class="badge ${d.status}">${d.status}</span></td>
+              <td class="flex">
+                <button class="btn btn-warning" ${!isPending ? "disabled" : ""} onclick="editDonation(${id}, ${d.amount})">تعديل المبلغ</button>
+                <button class="btn btn-danger" ${!isPending ? "disabled" : ""} onclick="cancelDonation(${id})">إلغاء</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      } catch (err) {
+        showAlert("myAlert", err.message, "error");
+      }
+    }
+
+    async function editDonation(id, currentAmount) {
+      const val = prompt("أدخل المبلغ الجديد (أكبر من صفر):", currentAmount);
+      if (!val || parseFloat(val) <= 0) return;
+      try {
+        await apiRequest(`/donations/${id}`, { method: "PUT", body: JSON.stringify({ amount: parseFloat(val) }) });
+        showAlert("myAlert", "تم تعديل المبلغ بنجاح.", "success");
+        loadMyDonations();
+      } catch (err) {
+        showAlert("myAlert", err.message, "error");
+      }
+    }
+
+    async function cancelDonation(id) {
+      if (!confirm("هل أنت متأكد من إلغاء هذا التبرع؟")) return;
+      try {
+        await apiRequest(`/donations/${id}`, { method: "PUT", body: JSON.stringify({ status: "CANCELLED" }) });
+        showAlert("myAlert", "تم إلغاء التبرع.", "success");
+        loadMyDonations();
+      } catch (err) {
+        showAlert("myAlert", err.message, "error");
+      }
+    }
+
+    loadMyDonations();
+  </script>
+</body>
+</html>

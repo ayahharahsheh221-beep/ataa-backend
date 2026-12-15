@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>عطاء | تقديم تبرع</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <strong>منصة عطاء | تقديم تبرع</strong>
+    <div class="flex">
+      <a href="campaigns.html">العودة للحملات</a>
+      <a href="my-donations.html">تبرعاتي</a>
+      <button onclick="logout()">تسجيل الخروج</button>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width: 550px;">
+    <div class="card" id="campaignInfo">جاري تحميل بيانات الحملة...</div>
+    <div class="card">
+      <div id="donateAlert" class="alert"></div>
+      <form id="donateForm">
+        <label>قيمة التبرع (Amount) - يجب أن تكون أكبر من صفر *</label>
+        <input type="number" id="amount" min="1" step="0.01" required placeholder="مثال: 150">
+
+        <label>ملاحظة أو إهداء اختياري (Note)</label>
+        <textarea id="note" rows="3" placeholder="مثال: صدقة جارية عن روح والدي"></textarea>
+
+        <button type="submit" class="btn" style="width:100%;">تأكيد وإرسال التبرع</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    const campaignId = new URLSearchParams(window.location.search).get("id");
+
+    async function loadCampaign() {
+      if (!campaignId) return (location.href = "campaigns.html");
+      try {
+        const c = await apiRequest(`/campaigns/${campaignId}`);
+        const remaining = c.remaining_amount ?? (c.target_amount - c.collected_amount);
+        document.getElementById("campaignInfo").innerHTML = `
+          <h3 style="margin-top:0;">${c.title}</h3>
+          <p>${c.description || ""}</p>
+          <p><strong>المبلغ المتبقي (محسوب تلقائياً):</strong> ${remaining} د.أ</p>
+        `;
+      } catch (err) {
+        showAlert("donateAlert", err.message, "error");
+      }
+    }
+
+    document.getElementById("donateForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById("amount").value);
+      const note = document.getElementById("note").value.trim();
+      if (amount <= 0) return showAlert("donateAlert", "يجب أن يكون مبلغ التبرع أكبر من صفر.", "error");
+
+      try {
+        await apiRequest(`/campaigns/${campaignId}/donate`, {
+          method: "POST",
+          body: JSON.stringify({ amount, note })
+        });
+        showAlert("donateAlert", "تم إرسال تبرعك بنجاح! الحالة الحالية: قيد الانتظار (PENDING).", "success");
+        setTimeout(() => location.href = "my-donations.html", 1500);
+      } catch (err) {
+        showAlert("donateAlert", err.message, "error");
+      }
+    });
+
+    loadCampaign();
+  </script>
+</body>
+</html>

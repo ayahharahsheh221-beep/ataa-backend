@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>عطاء | تصفح الحملات</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <strong>منصة عطاء | الحملات النشطة</strong>
+    <div class="flex">
+      <a href="campaigns.html">تصفح الحملات</a>
+      <a href="my-donations.html">تبرعاتي</a>
+      <button onclick="logout()">تسجيل الخروج</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="card flex">
+      <input type="text" id="searchInput" placeholder="ابحث عن حملة..." style="flex:2; margin:0;">
+      <select id="categoryFilter" style="flex:1; margin:0;">
+        <option value="">كل التصنيفات</option>
+        <option value="Food">طعام (Food)</option>
+        <option value="Medical">علاج (Medical)</option>
+        <option value="Education">تعليم (Education)</option>
+        <option value="Sponsorship">كفالة أسر (Sponsorship)</option>
+      </select>
+      <button class="btn" onclick="loadCampaigns()">بحث</button>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+    <div id="campaignsGrid" class="grid"></div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    async function loadCampaigns() {
+      const q = encodeURIComponent(document.getElementById("searchInput").value.trim());
+      const category = encodeURIComponent(document.getElementById("categoryFilter").value);
+      try {
+        const data = await apiRequest(`/campaigns?q=${q}&category=${category}`);
+        const list = Array.isArray(data) ? data : (data.campaigns || []);
+        const grid = document.getElementById("campaignsGrid");
+        grid.innerHTML = list.length ? list.map(c => {
+          const remaining = c.remaining_amount ?? (c.target_amount - c.collected_amount);
+          return `
+            <div class="card">
+              <span class="badge ACTIVE">${c.category}</span>
+              <h3>${c.title}</h3>
+              <p style="color:var(--muted); font-size:14px;">${c.description || ""}</p>
+              <p><strong>المطلوب:</strong> ${c.target_amount} د.أ | <strong>المجموع:</strong> ${c.collected_amount} د.أ</p>
+              <p style="color:var(--primary);"><strong>المتبقي (محسوب تلقائياً):</strong> ${remaining} د.أ</p>
+              <button class="btn" style="width:100%;" onclick="location.href='donate.html?id=${c.campaign_id || c.id}'">تبرع الآن</button>
+            </div>
+          `;
+        }).join("") : "<p>لا توجد حملات مطابقة حالياً.</p>";
+      } catch (err) {
+        showAlert("alertBox", err.message, "error");
+      }
+    }
+    loadCampaigns();
+  </script>
+</body>
+</html>

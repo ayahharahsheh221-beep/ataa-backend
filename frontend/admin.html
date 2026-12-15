@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>عطاء | لوحة تحكم الأدمن</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <strong>منصة عطاء | لوحة تحكم الأدمن والتقارير</strong>
+    <button onclick="logout()">تسجيل الخروج</button>
+  </nav>
+
+  <div class="container">
+    <div id="adminAlert" class="alert"></div>
+
+    <!-- 1. إضافة حملة جديدة -->
+    <div class="card">
+      <h3 style="margin-top:0;">إضافة حملة جديدة (المتبقي يُحسب تلقائياً)</h3>
+      <form id="createCampaignForm" class="flex">
+        <input type="text" id="cTitle" placeholder="عنوان الحملة" required style="flex:2; margin:0;">
+        <select id="cCategory" style="flex:1; margin:0;">
+          <option value="Food">Food</option>
+          <option value="Medical">Medical</option>
+          <option value="Education">Education</option>
+          <option value="Sponsorship">Sponsorship</option>
+        </select>
+        <input type="number" id="cTarget" placeholder="المبلغ المطلوب" min="1" required style="flex:1; margin:0;">
+        <input type="text" id="cDesc" placeholder="وصف مختصر" style="flex:2; margin:0;">
+        <button type="submit" class="btn">إضافة</button>
+      </form>
+    </div>
+
+    <!-- 2. إدارة الحملات CRUD -->
+    <div class="card">
+      <h3 style="margin-top:0;">إدارة الحملات (CRUD)</h3>
+      <table>
+        <thead>
+          <tr><th>العنوان</th><th>التصنيف</th><th>المطلوب</th><th>المجموع</th><th>المتبقي</th><th>الحالة</th><th>إجراءات</th></tr>
+        </thead>
+        <tbody id="adminCampaignsTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 3. اعتماد التبرعات المعلقة -->
+    <div class="card">
+      <h3 style="margin-top:0;">التبرعات المعلقة للاعتماد (PENDING)</h3>
+      <table>
+        <thead>
+          <tr><th>#</th><th>الحملة</th><th>المبلغ</th><th>الملاحظة</th><th>إجراء</th></tr>
+        </thead>
+        <tbody id="pendingDonationsTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 4. التقرير المالي الملخص -->
+    <div class="card">
+      <h3 style="margin-top:0;">ملخص التقرير المالي</h3>
+      <div id="summaryBox" class="flex" style="justify-content:space-around; font-size:16px;"></div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    async function loadAll() {
+      await Promise.all([loadAdminCampaigns(), loadPendingDonations(), loadSummary()]);
+    }
+
+    async function loadAdminCampaigns() {
+      try {
+        const data = await apiRequest("/admin/campaigns");
+        const list = Array.isArray(data) ? data : (data.campaigns || []);
+        document.getElementById("adminCampaignsTable").innerHTML = list.map(c => {
+          const id = c.campaign_id || c.id;
+          const rem = c.remaining_amount ?? (c.target_amount - c.collected_amount);
+          return `
+            <tr>
+              <td>${c.title}</td><td>${c.category}</td><td>${c.target_amount}</td>
+              <td>${c.collected_amount}</td><td><strong>${rem}</strong></td>
+              <td><span class="badge ${c.status}">${c.status}</span></td>
+              <td class="flex">
+                <button class="btn" onclick="editCampaign(${id}, '${c.title.replace(/'/g, "\\'")}', ${c.target_amount})">تعديل</button>
+                <button class="btn btn-warning" onclick="closeCampaign(${id})">إغلاق</button>
+                <button class="btn btn-danger" onclick="deleteCampaign(${id})">حذف</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      } catch (err) { showAlert("adminAlert", err.message, "error"); }
+    }
+
+    async function loadPendingDonations() {
+      try {
+        const data = await apiRequest("/admin/donations?status=PENDING");
+        const list = Array.isArray(data) ? data : (data.donations || []);
+        document.getElementById("pendingDonationsTable").innerHTML = list.length ? list.map(d => {
+          const id = d.donation_id || d.id;
+          return `
+            <tr>
+              <td>#${id}</td><td>${d.campaign_title || ("حملة #" + d.campaign_id)}</td>
+              <td>${d.amount} د.أ</td><td>${d.note || "-"}</td>
+              <td><button class="btn" onclick="confirmDonation(${id})">تأكيد الاستلام (Confirm)</button></td>
+            </tr>
+          `;
+        }).join("") : "<tr><td colspan='5'>لا توجد تبرعات معلقة حالياً.</td></tr>";
+      } catch (err) { showAlert("adminAlert", err.message, "error"); }
+    }
+
+    async function loadSummary() {
+      try {
+        const s = await apiRequest("/admin/reports/summary");
+        document.getElementById("summaryBox").innerHTML = `
+          <div><strong>إجمالي المطلوب:</strong> ${s.total_target ?? 0} د.أ</div>
+          <div><strong>إجمالي المجموع:</strong> ${s.total_collected ?? 0} د.أ</div>
+          <div style="color:var(--primary);"><strong>إجمالي المتبقي:</strong> ${s.total_remaining ?? 0} د.أ</div>
+        `;
+      } catch (err) {}
+    }
+
+    document.getElementById("createCampaignForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest("/admin/campaigns", {
+          method: "POST",
+          body: JSON.stringify({
+            title: document.getElementById("cTitle").value.trim(),
+            category: document.getElementById("cCategory").value,
+            target_amount: parseFloat(document.getElementById("cTarget").value),
+            description: document.getElementById("cDesc").value.trim()
+          })
+        });
+        e.target.reset();
+        showAlert("adminAlert", "تمت إضافة الحملة بنجاح.", "success");
+        loadAll();
+      } catch (err) { showAlert("adminAlert", err.message, "error"); }
+    });
+
+    async function editCampaign(id, oldTitle, oldTarget) {
+      const title = prompt("عنوان الحملة الجديد:", oldTitle);
+      if (!title) return;
+      const target = prompt("المبلغ المطلوب الجديد:", oldTarget);
+      if (!target || parseFloat(target) <= 0) return;
+      try {
+        await apiRequest(`/admin/campaigns/${id}`, {
+          method: "PUT",
+          body: JSON.stringify({ title: title.trim(), target_amount: parseFloat(target) })
+        });
+        showAlert("adminAlert", "تم تعديل بيانات الحملة.", "success");
+        loadAll();
+      } catch (err) { showAlert("adminAlert", err.message, "error"); }
+    }
+
+    async function closeCampaign(id) {
+      try {
+        await apiRequest(`/admin/campaigns/${id}`, { method: "PUT", body: JSON.stringify({ status: "CLOSED" }) });
+        showAlert("adminAlert", "تم إغلاق الحملة.", "success");
+        loadAll();
+      } catch (err) { showAlert("adminAlert", err.message, "error"); }
+    }
+
+    async function deleteCampaign(id) {
+      if (!confirm("هل تريد حذف الحملة؟ (لن تُحذف إذا كان عليها تبرعات)")) return;
+      try {
+        await apiRequest(`/admin/campaigns/${id}`, { method: "DELETE" });
+        showAlert("adminAlert", "تم حذف الحملة.", "success");
+        loadAll();
+      } catch (err) { showAlert("adminAlert", err.message, "error"); }
+    }
+
+    async function confirmDonation(id) {
+      try {
+        await apiRequest(`/admin/donations/${id}/confirm`, { method: "POST" });
+        showAlert("adminAlert", "تم تأكيد التبرع وتحديث المبالغ تلقائياً.", "success");
+        loadAll();
+      } catch (err) { showAlert("adminAlert", err.message, "error"); }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
